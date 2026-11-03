@@ -1,13 +1,17 @@
-# Python 3.8, Linux x86_64, NVIDIA GPU required. See README.md "Environment Setup"
-# for why, and for the dgl wheel install command that must run after this file.
+# Python 3.10, Linux x86_64, NVIDIA GPU (tested: RTX 5090, CUDA 12.8). See README.md "Environment Setup".
+# Install PyTorch first, from the CUDA 12.8 index (Blackwell / RTX 50-series needs a CUDA >= 12.8 build):
+#   pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+# DGL is not needed (farthest point sampling is implemented in pure PyTorch).
+# The original paper environment (Python 3.8 / PyTorch 2.4.1 / DGL) is in the v1.0-paper tag.
 
-torch==2.4.1
-torchvision==0.19.1
-
-numpy<2          # dgl 1.1.3's prebuilt wheel predates the NumPy 2.0 ABI
+numpy<2          # tested with 1.26
 Pillow
 opencv-contrib-python
 scikit-image
+scipy
+pycocotools
+pandas
+pyarrow
 
 timm==1.0.29
 open_clip_torch[training]==2.32.0
@@ -17,5 +21,4 @@ huggingface_hub
 
 matplotlib
 tqdm
-gdown
 ipykernel

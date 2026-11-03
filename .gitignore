@@ -1,9 +1,21 @@
 .DS_Store
 __pycache__/
 *.pyc
-.venv/
 
-# notebooks change on every run (outputs) on each machine independently;
-# not part of the local/GitHub/VESSL sync (vis_utils.py stays tracked)
-src/notebooks/*.ipynb
+# environments
+.venv/
+.conda-env*/
+
+# local data, run outputs, checkpoints
+/data/
+src/logs/
+*.pt
+
+# AI assistant files
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/
+
+# notebook checkpoints (notebooks themselves are tracked; keep outputs cleared)
 src/notebooks/.ipynb_checkpoints/

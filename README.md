@@ -18,29 +18,38 @@ CAFT (**C**ross-domain **A**lignment of **F**orests and **T**rees) jointly learn
 
 ## Environment Setup
 
-### conda
+Two environments are supported.
 
-Requires Python 3.8, Linux x86_64, and an NVIDIA GPU.
+| | Paper environment | Recent environment (this branch, `main`) |
+|---|---|---|
+| Code | tag [`v1.0-paper`](https://github.com/ByeongJuWoo/CAFT/tree/v1.0-paper) (original, unmodified) | `main` |
+| System | Ubuntu 22.04, 8x NVIDIA A100 80GB (Ampere) | Ubuntu 24.04, NVIDIA RTX 5090 (Blackwell) |
+| Software | Python 3.8, PyTorch 2.4.1, CUDA 11.6, DGL 1.1.3 | Python 3.10, PyTorch 2.7.1, CUDA 12.8, no DGL |
+
+**To reproduce the paper's numbers exactly, use the `v1.0-paper` tag** (`git checkout v1.0-paper`) and follow the conda / Docker instructions in that tag's README. Its code is untouched.
+
+### Recent environment (`main`)
+
+DGL provides no prebuilt wheels for PyTorch >= 2.7 / CUDA 12.8, which RTX 50-series GPUs (sm_120) require. `main` therefore drops the DGL dependency; the only code changes relative to the tag are:
+
+- `dgl.geometry.farthest_point_sampler` is replaced by a pure-PyTorch `farthest_point_sampler` in `src/flair/cast_models/graph_pool.py`.
+- `torch.load(..., weights_only=False)` in `src/flair/factory.py` and `src/flair/cast_models/castv2.py` (the default changed in PyTorch 2.6).
 
 ```bash
-conda create -n caft --override-channels -c conda-forge python=3.8 cudatoolkit=11.6 pip
+conda create -n caft python=3.10 pip
 conda activate caft
-export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH"
+pip install -U pip
+pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
-pip install https://data.dgl.ai/wheels/cu116/dgl-1.1.3%2Bcu116-cp38-cp38-manylinux1_x86_64.whl
 ```
 
-- Python 3.8 and `cudatoolkit=11.6` are both required by the `dgl` wheel above — it loads `libcudart.so.11.0` by exact name, which only `cudatoolkit` provides in a plain-named form. The `export LD_LIBRARY_PATH` line is also required, every time you start a new shell for this env — without it, `import dgl` fails to find that library even though `cudatoolkit` is installed.
-- `dgl` isn't on PyPI for this build, so it's installed from that URL separately, after `requirements.txt`.
+Checked on this environment (RTX 5090, CAFT-30M):
 
-### Docker
-
-We provide a Docker image ([`junwha/cast:v2`](https://hub.docker.com/r/junwha/cast)) built on Ubuntu 22.04.
-
-```bash
-docker pull junwha/cast:v2
-docker run --gpus all -it junwha/cast:v2
-```
+- RefCOCO / RefCOCO+ / RefCOCOg val zero-shot mIoU with `src/notebooks/refcoco_eval.ipynb`: 26.50 / 24.39 / 30.48 (the notebook's reference values: 26.47 / 24.38 / 30.48).
+- MSCOCO val2017 retrieval, part-level score only (`--alpha 1.0`): I2T R@1 66.9, T2I R@1 52.6 (paper, Table 10: 67.1 / 52.6).
+- Training runs and converges on a small DreamLIP-3M subset (about 19k images, batch size 128).
+- Not checked: multi-GPU training, resuming from a checkpoint, the DCI / DOCCI / ShareGPT4V / Urban1k / IIW retrieval benchmarks, and bit-for-bit agreement of the new sampler with DGL's on ties. Use the tag when exact reproduction matters.
+- The provided inference scripts use `--batch-size 128`, which assumes an 80GB GPU. On a 32GB GPU, MSCOCO retrieval ran with `--batch-size 8 --eval-img-batch-size 8`, and training with `--batch-size 128`.
 
 ## Datasets
 
@@ -80,6 +89,10 @@ Run any script under `src/` (e.g. `bash inference.sh`) after preparing the eval 
 | `inference_topk.sh` | Top-K reranking setting |
 
 Default blends the whole score and part score with `alpha=0.3` as a weighted sum, while Top-K reranking only applies the weighted sum over the top-K whole-score candidates.
+
+### Zero-shot referring segmentation (RefCOCO)
+
+Run `src/notebooks/refcoco_eval.ipynb`. On first run it builds the val manifests with [`datasets/build_refcoco_manifest.py`](datasets/build_refcoco_manifest.py) and downloads the images and checkpoint. It needs `pycocotools` and `pyarrow` (included in `requirements.txt` on `main`; for the paper environment, `pip install pycocotools pyarrow`).
 
 ## Train
 
