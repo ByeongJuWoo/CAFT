@@ -8,11 +8,33 @@ import torch.nn as nn
 import torch.nn.functional as F
 import numpy as np
 
-import dgl.geometry as dgl_geo
 from .utils import segment_mean_nd
 import time
 import sys
 import os
+
+
+def farthest_point_sampler(pos, npoints, start_idx=0):
+    """Batched farthest point sampling (drop-in for dgl.geometry.farthest_point_sampler).
+
+    Args:
+        pos: (B, N, D) points.
+        npoints: number of points to sample.
+        start_idx: index of the first sampled point.
+    Returns:
+        (B, npoints) int64 indices.
+    """
+    bs, n, _ = pos.shape
+    batch_inds = torch.arange(bs, device=pos.device)
+    inds = torch.empty(bs, npoints, dtype=torch.long, device=pos.device)
+    min_dist = torch.full((bs, n), float('inf'), dtype=pos.dtype, device=pos.device)
+    cur = torch.full((bs,), start_idx, dtype=torch.long, device=pos.device)
+    for i in range(npoints):
+        inds[:, i] = cur
+        min_dist = torch.minimum(min_dist, (pos - pos[batch_inds, cur].unsqueeze(1)).pow(2).sum(-1))
+        cur = min_dist.argmax(dim=1)
+    return inds
+
 class Attention(nn.Module):
     """Similar to timm.models.vision_transformer.Attention but we do not use
     additional Fully Connected Layers.
@@ -162,7 +184,7 @@ class GraphPooling(nn.Module):
         # start_time = time.time()
 
         # print(sampling_src[0, 55:58, :10])
-        sampled_inds = dgl_geo.farthest_point_sampler(
+        sampled_inds = farthest_point_sampler(
             sampling_src.to(torch.float64),
             self._num_clusters + 1,
             0).long()
@@ -216,7 +238,7 @@ class GraphPoolingReg(GraphPooling):
             sampling_src = padded_src
 
         num_clusters = num_clusters or self._num_clusters
-        sampled_inds = dgl_geo.farthest_point_sampler(
+        sampled_inds = farthest_point_sampler(
             sampling_src.to(torch.float64),
             num_clusters+1,
             0).long()
@@ -266,7 +288,7 @@ class GraphPoolingReg(GraphPooling):
             sampling_src = padded_src
 
         num_clusters = num_clusters or self._num_clusters
-        sampled_inds = dgl_geo.farthest_point_sampler(
+        sampled_inds = farthest_point_sampler(
             sampling_src.to(torch.float64),
             num_clusters+1,
             0).long()
@@ -326,7 +348,7 @@ class GraphPoolingEM(GraphPooling):
             sampling_src = padded_src
 
         num_clusters = num_clusters or self._num_clusters
-        sampled_inds = dgl_geo.farthest_point_sampler(
+        sampled_inds = farthest_point_sampler(
             sampling_src.to(torch.float64),
             num_clusters+1,
             0).long()
@@ -390,7 +412,7 @@ class GraphPoolingSK(GraphPooling):
             sampling_src = padded_src
 
         num_clusters = num_clusters or self._num_clusters
-        sampled_inds = dgl_geo.farthest_point_sampler(
+        sampled_inds = farthest_point_sampler(
             sampling_src.to(torch.float64),
             num_clusters+1,
             0).long()
@@ -545,7 +567,7 @@ class GraphPoolingSlot(nn.Module):
             sampling_src = padded_src
 
         num_clusters = num_clusters or self._num_clusters
-        sampled_inds = dgl_geo.farthest_point_sampler(
+        sampled_inds = farthest_point_sampler(
             sampling_src.to(torch.float64),
             num_clusters+1,
             0).long()
@@ -645,7 +667,7 @@ class TextGraphPooling(nn.Module):
         # print(sampling_src[0, :10, :2])
 
 
-        sampled_inds = dgl_geo.farthest_point_sampler(
+        sampled_inds = farthest_point_sampler(
             sampling_src.to(torch.float64),
             self._num_clusters + 1,
             0).long()

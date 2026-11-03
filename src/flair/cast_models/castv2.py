@@ -111,7 +111,7 @@ class CAST(nn.Module):
         self.n_spix = (img_size[0]// 16)**2
 
         # TODO: REPLACE below PATH if needed
-        checkpoint = torch.load('./sfcn/pretrain_ckpt/SpixelNet_bsd_ckpt.tar')
+        checkpoint = torch.load('./sfcn/pretrain_ckpt/SpixelNet_bsd_ckpt.tar', weights_only=False)
         self.superpixel_generator = SFCN(n_spix = self.n_spix, data=checkpoint)
         for param in self.superpixel_generator.parameters():
             param.requires_grad = False
